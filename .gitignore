@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+backend/data/darya_satya.db
+backend/data/darya_satya.db-shm
+backend/data/darya_satya.db-wal
+backend/data/uploads/
+
+frontend/node_modules/
+frontend/dist/
+
+.vscode/
