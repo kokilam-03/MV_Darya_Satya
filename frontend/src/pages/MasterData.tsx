@@ -50,7 +50,7 @@ export function MasterData() {
 
   const load = async () => {
     try {
-      setData(await request('/api/warehouse-plan/overview'));
+      setData(await request('/api/master-data'));
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load master data.');
@@ -166,7 +166,7 @@ export function MasterData() {
                 <label className="text-xs font-semibold text-slate-600">Company code<input required className={fieldClass} value={company.code} onChange={(e) => setCompany({ ...company, code: e.target.value })} /></label>
                 <label className="text-xs font-semibold text-slate-600">Company name<input required className={fieldClass} value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} /></label>
                 <label className="text-xs font-semibold text-slate-600">GSTIN<input className={fieldClass} value={company.gstin} onChange={(e) => setCompany({ ...company, gstin: e.target.value })} /></label>
-                <label className="text-xs font-semibold text-slate-600">Invoice series<input required className={fieldClass} value={company.invoice_series} onChange={(e) => setCompany({ ...company, invoice_series: e.target.value })} /></label>
+                <label className="text-xs font-semibold text-slate-600">Invoice prefix<input required className={fieldClass} value={company.invoice_series} onChange={(e) => setCompany({ ...company, invoice_series: e.target.value })} /></label>
                 <label className="md:col-span-2 text-xs font-semibold text-slate-600">Address<textarea className={`${fieldClass} min-h-20`} value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} /></label>
                 <div className="flex items-end justify-end md:col-span-2"><button disabled={saving} className="rounded-lg bg-[#10243d] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60" type="submit">{saving ? 'Saving...' : 'Add company'}</button></div>
               </form>
@@ -195,7 +195,7 @@ export function MasterData() {
                     {(tab === 'products' ? ['Code', 'Name', 'Category', 'GST', 'Price'] :
                       tab === 'warehouses' ? ['Code', 'Name'] :
                       tab === 'suppliers' ? ['Name', 'GSTIN', 'Address'] :
-                      tab === 'companies' ? ['Code', 'Name', 'GSTIN', 'Invoice series'] :
+                      tab === 'companies' ? ['Code', 'Name', 'GSTIN', 'Invoice prefix'] :
                       ['Code', 'Name', 'GSTIN', 'Address']).map((heading) => <th key={heading} className="px-5 py-3 font-semibold">{heading}</th>)}
                     <th className="px-5 py-3 font-semibold">Actions</th>
                   </tr>

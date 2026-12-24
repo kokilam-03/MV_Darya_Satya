@@ -60,26 +60,29 @@
   background: #94a3b8;
 }
 
-/* Print-friendly PDF export (Section 4 & 6) */
+/* Printing shows only the open bill, on one page. */
 @media print {
   @page {
-    size: landscape;
-    margin: 10mm;
+    margin: 12mm;
   }
-  aside,
-  .no-print {
+  /* Remove everything that is neither the bill nor one of its containers. */
+  body:has(.print-area) *:not(:has(.print-area)):not(.print-area):not(.print-area *),
+  .print-area .no-print {
     display: none !important;
   }
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-  }
-  main {
-    padding: 0 !important;
+  body:has(.print-area),
+  body:has(.print-area) *:has(.print-area) {
+    display: block !important;
+    position: static !important;
+    min-height: 0 !important;
+    max-width: none !important;
     margin: 0 !important;
-    width: 100% !important;
+    padding: 0 !important;
+    background: #fff !important;
   }
-  .print-break-inside-avoid {
-    break-inside: avoid;
+  .print-area {
+    max-width: none;
+    margin: 0;
+    box-shadow: none;
   }
 }

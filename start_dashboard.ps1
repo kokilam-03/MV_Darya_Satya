@@ -31,7 +31,7 @@ Write-Host "Open $dashboardUrl in your browser (press Ctrl+C to stop)." -Foregro
 
 Push-Location $BackendDir
 try {
-    python -m uvicorn app.main:app --host 127.0.0.1 --port $Port
+    python -m uvicorn app.main:app --host 127.0.0.1 --port $Port --reload --reload-dir app
 }
 finally {
     Pop-Location
