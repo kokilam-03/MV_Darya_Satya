@@ -50,7 +50,7 @@ export function TransferPage({ data, act }: PageProps) {
   const side = (title: string, value: string, onChange: (id: string) => void, sign: 1 | -1, exclude: string) => {
     const now = value ? freeStock(data, value, product) : 0;
     return (
-      <div className="flex-1 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+      <div className="flex-1 rounded-lg border border-stone-200 bg-stone-50 p-4">
         <Field label={title}>
           <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
             <option value="" disabled>Select warehouse…</option>

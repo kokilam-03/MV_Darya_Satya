@@ -20,7 +20,7 @@ import {
   type TruckRow,
 } from './shared';
 
-type Step = 'add' | 'load' | 'road' | 'done';
+export type Step = 'add' | 'load' | 'road' | 'done';
 
 /** The calendar day of a saved time, in this computer's time zone. */
 const dayOf = (time: string | null) => (time ? new Date(time).toLocaleDateString('en-CA') : '');
@@ -93,7 +93,7 @@ function AddTrucks({ data, act, order, onClose }: PageProps & { order: Order; on
   };
 
   return (
-    <form className="mt-4 space-y-3 rounded-xl bg-stone-50 p-4" onSubmit={submit}>
+    <form className="mt-4 space-y-3 rounded-md bg-stone-50 p-4" onSubmit={submit}>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold text-stone-600">
           Each truck carries (MT)
@@ -105,7 +105,7 @@ function AddTrucks({ data, act, order, onClose }: PageProps & { order: Order; on
       </div>
 
       {rows.map((row, index) => (
-        <div key={row.key} className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3 sm:grid-cols-[70px_1fr_1.3fr_130px_auto] sm:items-center">
+        <div key={row.key} className="grid gap-2 rounded-md border border-stone-200 bg-white p-3 sm:grid-cols-[70px_1fr_1.3fr_130px_auto] sm:items-center">
           <span className="text-sm font-bold text-stone-500">Truck {index + 1}</span>
           <input className={`${inputClass} !mt-0 uppercase`} aria-label={`Truck ${index + 1} number`} placeholder="Truck number" value={row.truckNo} onChange={(e) => update(row.key, { truckNo: e.target.value })} />
           <select className={`${inputClass} !mt-0`} aria-label={`Truck ${index + 1} warehouse`} value={row.warehouse} onChange={(e) => update(row.key, { warehouse: e.target.value })}>
@@ -358,8 +358,8 @@ function Trucks({ data, act, step, query }: PageProps & { step: 'load' | 'road' 
   );
 }
 
-export function DispatchPage({ data, act }: PageProps) {
-  const [step, setStep] = useState<Step>('add');
+export function DispatchPage({ data, act, first = 'add' }: PageProps & { first?: Step }) {
+  const [step, setStep] = useState<Step>(first);
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
 
@@ -370,11 +370,11 @@ export function DispatchPage({ data, act }: PageProps) {
   const loadedToday = data.trucks.filter((t) => dayOf(t.loaded_at) === today());
   const trucks = (n: number) => `${n} ${n === 1 ? 'truck' : 'trucks'}`;
 
-  const tiles: Array<{ id: Step; title: string; value: string; hint: string; bar: string }> = [
-    { id: 'add', title: 'Remaining to send', value: mt(round(waitingOrders.reduce((sum, o) => sum + o.unassigned, 0))), hint: `${waitingOrders.length} ${waitingOrders.length === 1 ? 'order needs' : 'orders need'} trucks`, bar: 'bg-amber-400' },
-    { id: 'load', title: 'Waiting to load', value: mt(total(inStatus('PLANNED'))), hint: trucks(inStatus('PLANNED').length), bar: 'bg-sky-500' },
-    { id: 'road', title: 'On the road', value: mt(total(inStatus('LOADED'))), hint: `${trucks(inStatus('LOADED').length)} · mark delivery here`, bar: 'bg-indigo-500' },
-    { id: 'done', title: 'Delivered today', value: mt(total(deliveredToday)), hint: trucks(deliveredToday.length), bar: 'bg-emerald-600' },
+  const tiles: Array<{ id: Step; title: string; value: string; hint: string }> = [
+    { id: 'add', title: 'Remaining to send', value: mt(round(waitingOrders.reduce((sum, o) => sum + o.unassigned, 0))), hint: `${waitingOrders.length} ${waitingOrders.length === 1 ? 'order needs' : 'orders need'} trucks` },
+    { id: 'load', title: 'Waiting to load', value: mt(total(inStatus('PLANNED'))), hint: trucks(inStatus('PLANNED').length) },
+    { id: 'road', title: 'On the road', value: mt(total(inStatus('LOADED'))), hint: `${trucks(inStatus('LOADED').length)} · mark delivery here` },
+    { id: 'done', title: 'Delivered today', value: mt(total(deliveredToday)), hint: trucks(deliveredToday.length) },
   ];
 
   return (
@@ -388,21 +388,18 @@ export function DispatchPage({ data, act }: PageProps) {
         <input className={`${inputClass} !mt-0 !w-72`} type="search" aria-label="Search" placeholder="Search customer, truck, order…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 lg:grid-cols-4">
         {tiles.map((t) => (
           <button
             key={t.id}
             type="button"
             aria-pressed={step === t.id}
             onClick={() => setStep(t.id)}
-            className={`overflow-hidden rounded-2xl border bg-white text-left ${step === t.id ? 'border-emerald-700 ring-2 ring-emerald-700' : 'border-stone-200 hover:border-stone-400'}`}
+            className={`border-b-[3px] px-5 py-4 text-left ${step === t.id ? 'border-emerald-700 bg-emerald-50' : 'border-transparent bg-white hover:bg-stone-50'}`}
           >
-            <div className={`h-1.5 ${t.bar}`} />
-            <div className="p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t.title}</div>
-              <div className="mt-1 text-2xl font-bold tabular-nums">{t.value}</div>
-              <div className="text-sm text-stone-500">{t.hint}</div>
-            </div>
+            <div className="text-[13px] text-stone-500">{t.title}</div>
+            <div className="text-2xl font-semibold tabular-nums">{t.value}</div>
+            <div className="text-xs text-stone-500">{t.hint}</div>
           </button>
         ))}
       </div>

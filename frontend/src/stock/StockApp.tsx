@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownToLine, ArrowLeftRight, ClipboardList, Home, ReceiptText, Settings, Truck, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeftRight, BarChart3, ClipboardList, Home, ReceiptText, Settings, Truck, X } from 'lucide-react';
 import { MasterData } from '../pages/MasterData';
 import { BillsPage } from './Bill';
 import { HomePage } from './HomePage';
 import { InvoiceSettings } from './InvoiceSettings';
-import { DispatchPage } from './DispatchPage';
+import { DispatchPage, type Step } from './DispatchPage';
 import { OrdersPage } from './OrdersPage';
+import { ReportsPage } from './ReportsPage';
 import { TransferPage } from './TransferPage';
 import { StockInPage } from './StockPages';
-import { quietButton, type Act, type StockState } from './shared';
+import { type Act, type StockState } from './shared';
 
 const PAGES = [
-  { id: 'home', label: 'Home', title: 'Stock overview', icon: Home },
+  { id: 'home', label: 'Home', title: 'Overview', icon: Home },
   { id: 'in', label: 'Stock in', title: 'Stock in', icon: ArrowDownToLine },
   { id: 'bills', label: 'Bills', title: 'Purchase bills', icon: ReceiptText },
   { id: 'transfer', label: 'Transfer', title: 'Warehouse transfer', icon: ArrowLeftRight },
   { id: 'orders', label: 'Orders', title: 'Customer orders', icon: ClipboardList },
   { id: 'dispatch', label: 'Dispatch', title: 'Dispatch team', icon: Truck },
+  { id: 'reports', label: 'Reports', title: 'Reports', icon: BarChart3 },
   { id: 'setup', label: 'Settings', title: 'Settings', icon: Settings },
 ] as const;
 type PageName = (typeof PAGES)[number]['id'];
@@ -71,7 +73,10 @@ export default function StockApp() {
     return () => window.removeEventListener('hashchange', onHash);
   }, [load]);
 
-  const go = (next: PageName) => {
+  // Which dispatch list to open first, when another page links to one.
+  const [dispatchStep, setDispatchStep] = useState<Step>('add');
+  const go = (next: PageName, step: Step = 'add') => {
+    setDispatchStep(step);
     window.location.hash = next;
   };
 
@@ -91,59 +96,55 @@ export default function StockApp() {
   const waiting = data?.orders.filter((o) => o.unassigned > 0).length ?? 0;
   const current = PAGES.find((p) => p.id === page)!;
 
-  const nav = PAGES.map(({ id, label, icon: Icon }) => (
-    <button
-      key={id}
-      type="button"
-      aria-current={page === id ? 'page' : undefined}
-      onClick={() => go(id)}
-      className={`relative flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold lg:flex-none lg:flex-row lg:gap-3 lg:px-4 lg:py-3 lg:text-sm ${
-        page === id ? 'bg-emerald-700 text-white' : 'text-stone-600 hover:bg-stone-100'
-      }`}
-    >
-      <Icon className="h-5 w-5" />
-      {label}
-      {id === 'dispatch' && waiting > 0 && (
-        <span className="absolute right-1 top-0 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-stone-900 lg:static lg:ml-auto lg:px-2">
-          {waiting}
-        </span>
-      )}
-    </button>
-  ));
+  const nav = (dark: boolean) =>
+    PAGES.map(({ id, label, icon: Icon }) => (
+      <button
+        key={id}
+        type="button"
+        aria-current={page === id ? 'page' : undefined}
+        onClick={() => go(id)}
+        className={`relative flex flex-1 flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium lg:flex-none lg:flex-row lg:gap-3 lg:px-3 lg:py-2.5 lg:text-sm ${
+          page === id
+            ? dark ? 'bg-slate-800 text-white' : 'bg-emerald-700 text-white'
+            : dark ? 'text-slate-400 hover:bg-slate-800/60 hover:text-white' : 'text-stone-600 hover:bg-stone-100'
+        }`}
+      >
+        <Icon className="h-[18px] w-[18px]" />
+        {label}
+        {id === 'dispatch' && waiting > 0 && (
+          <span className="absolute right-1 top-0 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-stone-900 lg:static lg:ml-auto lg:px-2">
+            {waiting}
+          </span>
+        )}
+      </button>
+    ));
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 lg:flex">
-      <aside className="hidden h-screen w-56 shrink-0 flex-col gap-1 border-r border-stone-200 bg-white p-3 lg:sticky lg:top-0 lg:flex">
-        <div className="px-4 py-4">
-          <div className="text-lg font-bold">Darya Stock</div>
-          <div className="text-xs text-stone-500">Warehouse control</div>
+      <aside className="hidden h-screen w-56 shrink-0 flex-col gap-0.5 bg-slate-900 p-3 lg:sticky lg:top-0 lg:flex">
+        <div className="px-3 py-4 text-white">
+          <div className="text-lg font-semibold">Darya Stock</div>
+          <div className="text-xs text-slate-400">Warehouse control</div>
         </div>
-        {nav}
+        {nav(true)}
       </aside>
 
       <main className="mx-auto w-full max-w-[1300px] min-w-0 p-4 pb-28 lg:p-8">
-        <h1 className="mb-5 text-2xl font-bold tracking-tight">{current.title}</h1>
+        <h1 className="mb-4 text-xl font-semibold tracking-tight">{current.title}</h1>
 
         {offline && (
-          <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div className="mb-4 rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800">
             Cannot reach the server. {data ? 'The figures below may be out of date.' : 'Start the backend, then wait a few seconds.'}
           </div>
         )}
         {message && (
-          <div role="status" className={`mb-4 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${message.error ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-900'}`}>
+          <div role="status" className={`mb-4 flex items-center justify-between gap-3 rounded-md px-4 py-3 text-sm font-semibold ${message.error ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-900'}`}>
             {message.text}
             <button type="button" aria-label="Dismiss message" onClick={() => setMessage(null)}>
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
-        {waiting > 0 && page === 'home' && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            {waiting} {waiting === 1 ? 'order needs' : 'orders need'} a truck.
-            <button type="button" className={quietButton} onClick={() => go('dispatch')}>Open dispatch</button>
-          </div>
-        )}
-
         {page === 'setup' ? (
           <div className="space-y-5">
             {data && <InvoiceSettings data={data} act={act} />}
@@ -159,15 +160,17 @@ export default function StockApp() {
           <BillsPage data={data} act={act} />
         ) : page === 'transfer' ? (
           <TransferPage data={data} act={act} />
+        ) : page === 'reports' ? (
+          <ReportsPage data={data} act={act} />
         ) : page === 'orders' ? (
           <OrdersPage data={data} act={act} />
         ) : (
-          <DispatchPage data={data} act={act} />
+          <DispatchPage data={data} act={act} first={dispatchStep} />
         )}
       </main>
 
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-stone-200 bg-white p-2 lg:hidden">
-        {nav}
+        {nav(false)}
       </nav>
     </div>
   );

@@ -204,7 +204,7 @@ export function BillsPage({ data, act }: PageProps) {
 
       {viewing && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/50 p-4">
-          <div role="dialog" aria-modal="true" aria-label="Purchase bill" className="print-area my-auto w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-label="Purchase bill" className="print-area my-auto w-full max-w-xl rounded-lg bg-white p-6 shadow-xl">
             <BillSheet data={data} bill={viewing} />
             <div className="no-print mt-6 flex justify-end gap-2">
               <button type="button" className={quietButton} onClick={() => setViewing(null)}>Close</button>

@@ -134,11 +134,11 @@ export const companyColor = (data: StockState, id: string) =>
   COMPANY_COLORS[Math.max(0, data.companies.findIndex((c) => c.company_id === id)) % COMPANY_COLORS.length];
 
 export const inputClass =
-  'mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100';
+  'mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100';
 export const primaryButton =
-  'rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300';
+  'rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300';
 export const quietButton =
-  'rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-100';
+  'rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 hover:bg-stone-100';
 
 export const rupees = (n: number) =>
   n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -167,7 +167,7 @@ export function billTotals(bill: Priced) {
 
 export function Card({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-stone-200 bg-white p-5 ${className}`}>
+    <section className={`rounded-lg border border-stone-200 bg-white p-5 ${className}`}>
       {title && <h2 className="mb-4 text-base font-bold text-stone-900">{title}</h2>}
       {children}
     </section>
@@ -226,7 +226,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset>
       <legend className="text-sm font-semibold text-stone-600">{label}</legend>
-      <div className="mt-1.5 flex gap-1 rounded-xl bg-stone-100 p-1">
+      <div className="mt-1.5 flex gap-1 rounded-md bg-stone-100 p-1">
         {options.map((o) => (
           <button
             key={o.id}
@@ -296,7 +296,7 @@ export function Pager({ info, onPage }: { info: ReturnType<typeof paginate>; onP
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center text-sm text-stone-500">
+  <div className="rounded-md border border-dashed border-stone-300 px-4 py-8 text-center text-sm text-stone-500">
     {children}
   </div>
 );

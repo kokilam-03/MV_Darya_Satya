@@ -67,7 +67,7 @@ export function BillSheet({ data, bill }: { data: StockState; bill: Draft }) {
           <div className={line}><span className="text-stone-500">Other charges</span><span>{rupees(bill.other_charges)}</span></div>
         )}
       </div>
-      <div className="mt-3 flex items-center justify-between gap-4 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-950">
+      <div className="mt-3 flex items-center justify-between gap-4 rounded-md bg-emerald-50 px-4 py-3 text-emerald-950">
         <span className="text-sm font-semibold">
           Total
           {taxes.length > 0 && <span className="ml-2 font-normal text-emerald-800">{bill.gst_included ? 'GST included in price' : 'GST added to price'}</span>}

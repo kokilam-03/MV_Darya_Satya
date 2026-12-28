@@ -143,7 +143,7 @@ export function OrdersPage({ data, act }: PageProps) {
                 const row = allocation.find((a) => a.id === w.warehouse_id);
                 const usable = w.free > 0 && amount > 0;
                 return (
-                  <div key={w.warehouse_id} className={`rounded-xl border-2 ${row ? (row.quantity > w.free ? 'border-rose-400 bg-rose-50' : 'border-emerald-600 bg-emerald-50') : 'border-stone-200'} ${usable || row ? '' : 'opacity-50'}`}>
+                  <div key={w.warehouse_id} className={`rounded-md border-2 ${row ? (row.quantity > w.free ? 'border-rose-400 bg-rose-50' : 'border-emerald-600 bg-emerald-50') : 'border-stone-200'} ${usable || row ? '' : 'opacity-50'}`}>
                     <button type="button" aria-pressed={!!row} disabled={!usable && !row} onClick={() => toggle(w.warehouse_id)} className="flex w-full items-center gap-3 p-3 text-left">
                       <span className={`grid h-5 w-5 shrink-0 place-items-center rounded border-2 text-xs font-bold text-white ${row ? 'border-emerald-700 bg-emerald-700' : 'border-stone-300 bg-white'}`}>{row ? '✓' : ''}</span>
                       <span>
@@ -163,7 +163,7 @@ export function OrdersPage({ data, act }: PageProps) {
               })}
             </div>
             {amount > 0 && (
-              <div className={`mt-3 rounded-xl px-3.5 py-3 text-sm font-semibold ${tooMuch ? 'bg-rose-50 text-rose-800' : chosen === amount ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
+              <div className={`mt-3 rounded-md px-3.5 py-3 text-sm font-semibold ${tooMuch ? 'bg-rose-50 text-rose-800' : chosen === amount ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
                 {tooMuch
                   ? 'A warehouse quantity is too high.'
                   : `Chosen ${mt(chosen)} of ${mt(amount)}${sources.length ? ': ' + sources.map((x) => `${name.warehouse(x.warehouse_id)} ${mt(x.quantity)}`).join(' + ') : ''}${chosen < amount ? ` · ${mt(round(amount - chosen))} more to choose` : ''}`}
@@ -172,7 +172,7 @@ export function OrdersPage({ data, act }: PageProps) {
           </fieldset>
 
           {short > 0 && (
-            <p role="alert" className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm font-semibold text-rose-800 sm:col-span-2 xl:col-span-4">
+            <p role="alert" className="rounded-md bg-rose-50 px-3.5 py-3 text-sm font-semibold text-rose-800 sm:col-span-2 xl:col-span-4">
               Not enough stock: only {mt(free)} {name.product(product)} is available. {mt(short)} is short.
             </p>
           )}

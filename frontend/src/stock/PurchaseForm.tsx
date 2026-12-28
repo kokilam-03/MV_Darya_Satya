@@ -76,7 +76,7 @@ export function PurchaseForm({
       <Card title={title}>
         <form id="stock-in" className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
           {locked && (
-            <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900 sm:col-span-2">
+            <p className="rounded-md bg-amber-50 px-3.5 py-3 text-sm text-amber-900 sm:col-span-2">
               Some of this stock has moved or been sold, so company, warehouse and product cannot change.
             </p>
           )}

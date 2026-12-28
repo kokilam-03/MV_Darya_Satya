@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import db_session, init_db
+from .export import router as export_router
 from .master_data import router as master_data_router
 from .stock import init_stock, router as stock_router
 
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Darya Stock API", version="2.0.0", lifespan=lifespan)
 app.include_router(master_data_router)
 app.include_router(stock_router)
+app.include_router(export_router)
 
 # Serve the built frontend (run "npm run build" first).
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
