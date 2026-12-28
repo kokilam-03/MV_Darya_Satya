@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   Card,
@@ -10,6 +10,7 @@ import {
   mt,
   oldestDate,
   paginate,
+  today,
   primaryButton,
   quietButton,
   round,
@@ -20,6 +21,9 @@ import {
 } from './shared';
 
 type Step = 'add' | 'load' | 'road' | 'done';
+
+/** The calendar day of a saved time, in this computer's time zone. */
+const dayOf = (time: string | null) => (time ? new Date(time).toLocaleDateString('en-CA') : '');
 type TruckInput = { key: number; warehouse: string; truckNo: string; quantity: string };
 
 /** Warehouses a new truck may load from for this order, oldest stock first (FIFO). */
@@ -98,7 +102,6 @@ function AddTrucks({ data, act, order, onClose }: PageProps & { order: Order; on
         <button type="button" className={`${quietButton} py-3.5`} disabled={!(Number(size) > 0)} onClick={() => setRows(splitIntoTrucks(points, order.unassigned, Number(size)))}>
           Split into trucks
         </button>
-        <span className="ml-auto text-sm text-stone-500">Oldest stock is used first (FIFO)</span>
       </div>
 
       {rows.map((row, index) => (
@@ -141,60 +144,110 @@ function AddTrucks({ data, act, order, onClose }: PageProps & { order: Order; on
   );
 }
 
-function NeedsTrucks({ data, act }: PageProps) {
+/** Orders still needing trucks: the first order received is the first to send. */
+function SendQueue({ data, act, query }: PageProps & { query: string }) {
   const name = lookup(data);
   const [openId, setOpenId] = useState('');
-  // Oldest order first, so the team works in the order the requests arrived.
-  const orders = data.orders.filter((o) => o.unassigned > 0).reverse();
+  const [page, setPage] = useState(1);
+  const queue = data.orders
+    .filter((o) => o.unassigned > 0)
+    .reverse()
+    .map((order, index) => ({ order, position: index + 1 }));
+  const rows = queue.filter(({ order }) =>
+    `${order.customer_name} #${order.order_no} ${name.product(order.product_id)} ${name.company(order.company_id)}`.toLowerCase().includes(query),
+  );
+  const info = paginate(rows, page);
 
-  if (orders.length === 0) return <Empty>Every order has its trucks. New orders appear here automatically.</Empty>;
+  if (rows.length === 0) return <Empty>{query ? 'Nothing matches your search.' : 'Every order has its trucks. New orders appear here automatically.'}</Empty>;
 
   return (
-    <div className="space-y-3">
-      {orders.map((order) => {
-        const points = loadingPoints(data, order);
-        return (
-          <Card key={order.order_id}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="text-sm text-stone-500">Order #{order.order_no} · {order.order_date} · {name.company(order.company_id)}</div>
-                <div className="mt-1 text-lg font-bold">{order.customer_name}</div>
-                <div className="text-stone-700">
-                  Send <span className="font-bold">{mt(order.unassigned)} {name.product(order.product_id)}</span>
-                  {order.unassigned < order.quantity && <span className="text-stone-500"> (order total {mt(order.quantity)})</span>}
-                </div>
-                <div className="mt-1 text-sm text-stone-500">
-                  {order.sources.length > 0
-                    ? `Load from: ${order.sources.map((s) => `${name.warehouse(s.warehouse_id)} ${mt(s.quantity)}`).join(', ')}`
-                    : 'Load from: any warehouse'}
-                </div>
-              </div>
-              {points.length === 0 ? (
-                <span className="rounded-full bg-rose-50 px-3 py-1.5 text-sm font-semibold text-rose-800">No stock. Waiting for purchase.</span>
-              ) : (
-                openId !== order.order_id && (
-                  <button type="button" className={primaryButton} onClick={() => setOpenId(order.order_id)}>Add trucks</button>
-                )
-              )}
-            </div>
-            {openId === order.order_id && points.length > 0 && <AddTrucks data={data} act={act} order={order} onClose={() => setOpenId('')} />}
-          </Card>
-        );
-      })}
-    </div>
+    <Card title="Send queue · first order goes first">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+            <tr>
+              <th className="w-12 py-2 font-semibold">No.</th>
+              <th className="py-2 pr-3 font-semibold">Customer</th>
+              <th className="py-2 pr-3 font-semibold">Product</th>
+              <th className="py-2 pr-3 font-semibold">Load from</th>
+              <th className="py-2 pr-3 text-right font-semibold">Remaining</th>
+              <th className="w-44 py-2 pr-3 font-semibold">Delivered</th>
+              <th className="py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {info.shown.map(({ order, position }) => {
+              const points = loadingPoints(data, order);
+              const open = openId === order.order_id && points.length > 0;
+              return (
+                <Fragment key={order.order_id}>
+                  <tr className={open ? 'bg-emerald-50' : 'hover:bg-stone-50'}>
+                    <td className="py-3">
+                      <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${position === 1 ? 'bg-amber-400 text-stone-900' : 'bg-stone-100 text-stone-600'}`}>{position}</span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <div className="font-semibold">{order.customer_name}</div>
+                      <div className="text-xs text-stone-500">#{order.order_no} · {order.order_date} · {name.company(order.company_id)}</div>
+                    </td>
+                    <td className="py-3 pr-3">{name.product(order.product_id)}</td>
+                    <td className="py-3 pr-3 text-stone-600">
+                      {order.sources.length === 0
+                        ? 'Any warehouse'
+                        : order.sources.map((s) => <div key={s.warehouse_id}>{name.warehouse(s.warehouse_id)} {mt(s.quantity)}</div>)}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-3 text-right text-base font-bold tabular-nums">{mt(order.unassigned)}</td>
+                    <td className="py-3 pr-3">
+                      <div className="h-2 overflow-hidden rounded-full bg-stone-200">
+                        <div className="h-full bg-emerald-600" style={{ width: `${Math.min(100, (order.delivered / order.quantity) * 100)}%` }} />
+                      </div>
+                      <div className="mt-1 text-xs tabular-nums text-stone-500">{mt(order.delivered)} of {mt(order.quantity)}</div>
+                    </td>
+                    <td className="whitespace-nowrap py-3 text-right">
+                      {points.length === 0 ? (
+                        <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-800">No stock</span>
+                      ) : (
+                        <button type="button" className={open ? quietButton : primaryButton} onClick={() => setOpenId(open ? '' : order.order_id)}>
+                          {open ? 'Close' : 'Add trucks'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  {open && (
+                    <tr>
+                      <td colSpan={7} className="pb-4">
+                        <AddTrucks data={data} act={act} order={order} onClose={() => setOpenId('')} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Pager info={info} onPage={setPage} />
+    </Card>
   );
 }
 
 /** One table for each later step: tick several trucks and move them on together. */
-function Trucks({ data, act, step }: PageProps & { step: 'load' | 'road' | 'done' }) {
+function Trucks({ data, act, step, query }: PageProps & { step: 'load' | 'road' | 'done'; query: string }) {
   const name = lookup(data);
   const [picked, setPicked] = useState<string[]>([]);
   const [page, setPage] = useState(1);
+  const [todayOnly, setTodayOnly] = useState(true);
   const [busy, run] = useBusy();
 
   const status: TruckRow['status'] = step === 'load' ? 'PLANNED' : step === 'road' ? 'LOADED' : 'DELIVERED';
-  const trucks = data.trucks.filter((t) => t.status === status);
-  if (step === 'done') trucks.reverse();
+  const orderOf = (t: TruckRow) => data.orders.find((o) => o.order_id === t.order_id)!;
+  const trucks = data.trucks
+    .filter((t) => t.status === status)
+    .filter((t) => step !== 'done' || !todayOnly || dayOf(t.delivered_at) === today())
+    .filter((t) =>
+      `${t.truck_no} ${orderOf(t).customer_name} #${orderOf(t).order_no} ${name.product(orderOf(t).product_id)} ${name.warehouse(t.warehouse_id)}`.toLowerCase().includes(query),
+    )
+    // Waiting work: first order first. Finished work: latest delivery first.
+    .sort((a, b) => (step === 'done' ? (b.delivered_at ?? '').localeCompare(a.delivered_at ?? '') : orderOf(a).order_no - orderOf(b).order_no));
   const info = paginate(trucks, page);
   const selected = picked.filter((id) => trucks.some((t) => t.truck_id === id));
   const action = step === 'load' ? { path: 'trucks/load', label: 'Mark loaded', done: 'loaded. Stock reduced.' } : { path: 'trucks/deliver', label: 'Mark delivered', done: 'delivered.' };
@@ -204,13 +257,27 @@ function Trucks({ data, act, step }: PageProps & { step: 'load' | 'road' | 'done
       if (await act(action.path, { truck_ids: ids }, 'POST', `${ids.length} ${ids.length === 1 ? 'truck' : 'trucks'} ${action.done}`)) setPicked([]);
     });
 
+  const dayToggle = step === 'done' && (
+    <div className="mb-3 flex justify-end">
+      <button type="button" className={quietButton} onClick={() => { setTodayOnly(!todayOnly); setPage(1); }}>
+        {todayOnly ? 'Show all days' : 'Show today only'}
+      </button>
+    </div>
+  );
+
   if (trucks.length === 0)
-    return <Empty>{step === 'load' ? 'No trucks waiting to load.' : step === 'road' ? 'No trucks on the road.' : 'No deliveries yet.'}</Empty>;
+    return (
+      <>
+        {dayToggle}
+        <Empty>{query ? 'Nothing matches your search.' : step === 'load' ? 'No trucks waiting to load.' : step === 'road' ? 'No trucks on the road.' : todayOnly ? 'Nothing delivered today.' : 'No deliveries yet.'}</Empty>
+      </>
+    );
 
   const allShown = info.shown.every((t) => selected.includes(t.truck_id));
 
   return (
     <Card>
+      {dayToggle}
       {step !== 'done' && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-stone-500">Tick trucks to update several at once.</span>
@@ -240,12 +307,13 @@ function Trucks({ data, act, step }: PageProps & { step: 'load' | 'road' | 'done
               <th className="py-2 pr-3 font-semibold">Product</th>
               <th className="py-2 pr-3 font-semibold">Warehouse</th>
               <th className="py-2 pr-3 text-right font-semibold">Quantity</th>
+              {step === 'done' && <th className="py-2 pr-3 font-semibold">Delivered on</th>}
               {step !== 'done' && <th className="py-2" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {info.shown.map((t) => {
-              const order = data.orders.find((o) => o.order_id === t.order_id)!;
+              const order = orderOf(t);
               return (
                 <tr key={t.truck_id} className="hover:bg-stone-50">
                   {step !== 'done' && (
@@ -266,6 +334,7 @@ function Trucks({ data, act, step }: PageProps & { step: 'load' | 'road' | 'done
                   <td className="py-3 pr-3">{name.product(order.product_id)}</td>
                   <td className="py-3 pr-3">{name.warehouse(t.warehouse_id)}</td>
                   <td className="py-3 pr-3 text-right font-semibold tabular-nums">{mt(t.quantity)}</td>
+                  {step === 'done' && <td className="whitespace-nowrap py-3 pr-3 text-stone-500">{t.delivered_at && new Date(t.delivered_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</td>}
                   {step !== 'done' && (
                     <td className="py-3">
                       <div className="flex justify-end gap-2 whitespace-nowrap">
@@ -291,35 +360,58 @@ function Trucks({ data, act, step }: PageProps & { step: 'load' | 'road' | 'done
 
 export function DispatchPage({ data, act }: PageProps) {
   const [step, setStep] = useState<Step>('add');
-  const count = (status: TruckRow['status']) => data.trucks.filter((t) => t.status === status).length;
-  const steps: Array<{ id: Step; title: string; hint: string; count: number }> = [
-    { id: 'add', title: '1. Add trucks', hint: 'Orders needing a truck', count: data.orders.filter((o) => o.unassigned > 0).length },
-    { id: 'load', title: '2. Load', hint: 'Trucks waiting to load', count: count('PLANNED') },
-    { id: 'road', title: '3. Deliver', hint: 'Trucks on the road', count: count('LOADED') },
-    { id: 'done', title: 'Delivered', hint: 'Finished trucks', count: count('DELIVERED') },
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+
+  const total = (rows: Array<{ quantity: number }>) => round(rows.reduce((sum, r) => sum + r.quantity, 0));
+  const inStatus = (status: TruckRow['status']) => data.trucks.filter((t) => t.status === status);
+  const waitingOrders = data.orders.filter((o) => o.unassigned > 0);
+  const deliveredToday = data.trucks.filter((t) => dayOf(t.delivered_at) === today());
+  const loadedToday = data.trucks.filter((t) => dayOf(t.loaded_at) === today());
+  const trucks = (n: number) => `${n} ${n === 1 ? 'truck' : 'trucks'}`;
+
+  const tiles: Array<{ id: Step; title: string; value: string; hint: string; bar: string }> = [
+    { id: 'add', title: 'Remaining to send', value: mt(round(waitingOrders.reduce((sum, o) => sum + o.unassigned, 0))), hint: `${waitingOrders.length} ${waitingOrders.length === 1 ? 'order needs' : 'orders need'} trucks`, bar: 'bg-amber-400' },
+    { id: 'load', title: 'Waiting to load', value: mt(total(inStatus('PLANNED'))), hint: trucks(inStatus('PLANNED').length), bar: 'bg-sky-500' },
+    { id: 'road', title: 'On the road', value: mt(total(inStatus('LOADED'))), hint: `${trucks(inStatus('LOADED').length)} · mark delivery here`, bar: 'bg-indigo-500' },
+    { id: 'done', title: 'Delivered today', value: mt(total(deliveredToday)), hint: trucks(deliveredToday.length), bar: 'bg-emerald-600' },
   ];
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-stone-600">
+          <span className="font-bold text-stone-900">Today, {new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+          {' · '}
+          {data.orders.filter((o) => o.order_date === today() && o.status !== 'CANCELLED').length} new orders · {mt(total(loadedToday))} loaded
+        </div>
+        <input className={`${inputClass} !mt-0 !w-72`} type="search" aria-label="Search" placeholder="Search customer, truck, order…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {steps.map((s) => (
+        {tiles.map((t) => (
           <button
-            key={s.id}
+            key={t.id}
             type="button"
-            aria-pressed={step === s.id}
-            onClick={() => setStep(s.id)}
-            className={`rounded-2xl border p-4 text-left ${step === s.id ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700' : 'border-stone-200 bg-white hover:bg-stone-100'}`}
+            aria-pressed={step === t.id}
+            onClick={() => setStep(t.id)}
+            className={`overflow-hidden rounded-2xl border bg-white text-left ${step === t.id ? 'border-emerald-700 ring-2 ring-emerald-700' : 'border-stone-200 hover:border-stone-400'}`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold">{s.title}</span>
-              <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${s.count > 0 && s.id !== 'done' ? 'bg-amber-400 text-stone-900' : 'bg-stone-200 text-stone-600'}`}>{s.count}</span>
+            <div className={`h-1.5 ${t.bar}`} />
+            <div className="p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t.title}</div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{t.value}</div>
+              <div className="text-sm text-stone-500">{t.hint}</div>
             </div>
-            <div className="mt-1 text-xs text-stone-500">{s.hint}</div>
           </button>
         ))}
       </div>
 
-      {step === 'add' ? <NeedsTrucks data={data} act={act} /> : <Trucks key={step} data={data} act={act} step={step} />}
+      {step === 'add' ? (
+        <SendQueue key={query} data={data} act={act} query={query} />
+      ) : (
+        <Trucks key={step + query} data={data} act={act} step={step} query={query} />
+      )}
     </div>
   );
 }

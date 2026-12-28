@@ -19,6 +19,8 @@ export type TruckRow = {
   truck_no: string;
   quantity: number;
   status: 'PLANNED' | 'LOADED' | 'DELIVERED';
+  loaded_at: string | null;
+  delivered_at: string | null;
   lines: Array<{ company_id: string; quantity: number }>;
 };
 
