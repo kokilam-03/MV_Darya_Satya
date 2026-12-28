@@ -67,7 +67,7 @@ export function TransferPage({ data, act }: PageProps) {
           {value && amount > 0 && amount <= free && (
             <div className="text-right">
               <div className="text-xs text-stone-500">After transfer</div>
-              <div className={`text-2xl font-bold tabular-nums ${sign < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{mt(round(now + sign * amount))}</div>
+              <div className={`text-2xl font-bold tabular-nums ${sign < 0 ? 'text-rose-700' : 'text-blue-700'}`}>{mt(round(now + sign * amount))}</div>
             </div>
           )}
         </div>
@@ -99,7 +99,7 @@ export function TransferPage({ data, act }: PageProps) {
                 <input className={inputClass} type="number" min="0.001" step="0.001" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
               </Field>
             </div>
-            <button type="button" className="py-3 text-sm font-semibold text-emerald-700 hover:underline disabled:text-stone-400" disabled={free <= 0} onClick={() => setQuantity(String(free))}>
+            <button type="button" className="py-3 text-sm font-semibold text-blue-700 hover:underline disabled:text-stone-400" disabled={free <= 0} onClick={() => setQuantity(String(free))}>
               Move all
             </button>
             <button className={`${primaryButton} ml-auto`} disabled={!ready || busy}>Transfer stock</button>

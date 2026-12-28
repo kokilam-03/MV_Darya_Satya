@@ -12,7 +12,6 @@ import {
   inputClass,
   lookup,
   mt,
-  primaryButton,
   quietButton,
   rupees,
   today,
@@ -66,6 +65,7 @@ export function BillsPage({ data, act }: PageProps) {
     .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date));
 
   const info = paginate(rows, page);
+  const open = info.shown.find((p) => p.purchase_id === viewing?.purchase_id) ?? info.shown[0];
   const quantity = rows.reduce((sum, p) => sum + p.quantity, 0);
   const spent = rows.reduce((sum, p) => sum + billTotals(p).total, 0);
   const byProduct = data.products
@@ -134,7 +134,7 @@ export function BillsPage({ data, act }: PageProps) {
               type="button"
               aria-pressed={product === p.product_id}
               onClick={() => change({ product: product === p.product_id ? '' : p.product_id })}
-              className={`rounded-full border px-3.5 py-1.5 text-sm ${product === p.product_id ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'}`}
+              className={`rounded-full border px-3.5 py-1.5 text-sm ${product === p.product_id ? 'border-blue-700 bg-emerald-50 text-emerald-900' : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'}`}
             >
               {p.name} <span className="font-bold tabular-nums">{mt(p.quantity)}</span>
             </button>
@@ -142,75 +142,53 @@ export function BillsPage({ data, act }: PageProps) {
         </div>
       )}
 
-      <Card>
-        {rows.length === 0 ? (
+      {rows.length === 0 ? (
+        <Card>
           <Empty>No purchases match these filters.</Empty>
-        ) : (
-          <>
+        </Card>
+      ) : (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+          <Card>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-sm">
+              <table className="w-full min-w-[520px] text-sm">
                 <thead className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
                   <tr>
                     <th className="py-2 pr-3 font-semibold">Invoice</th>
                     <th className="py-2 pr-3 font-semibold">Product</th>
-                    <th className="py-2 pr-3 font-semibold">Company / Warehouse</th>
+                    <th className="py-2 pr-3 font-semibold">Company</th>
                     <th className="py-2 pr-3 text-right font-semibold">Quantity</th>
                     <th className="py-2 pr-3 text-right font-semibold">Total</th>
-                    <th className="py-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {info.shown.map((p) => (
-                    <tr key={p.purchase_id} className="hover:bg-stone-50">
-                      <td className="whitespace-nowrap py-3 pr-3">
-                        <div className="font-semibold">{p.invoice_no}</div>
+                    <tr key={p.purchase_id} onClick={() => setViewing(p)} className={`cursor-pointer ${open?.purchase_id === p.purchase_id ? 'bg-blue-50' : 'hover:bg-stone-50'}`}>
+                      <td className="whitespace-nowrap py-3 pl-2 pr-3">
+                        <button type="button" className="font-semibold text-blue-700 hover:underline">{p.invoice_no}</button>
                         <div className="text-xs text-stone-500">{p.purchase_date}</div>
                       </td>
-                      <td className="py-3 pr-3">
-                        <div className="font-semibold">{name.product(p.product_id)}</div>
-                        <div className="text-xs text-stone-500">{p.supplier_name}</div>
-                      </td>
-                      <td className="py-3 pr-3">
-                        <div>{name.company(p.company_id)}</div>
-                        <div className="text-xs text-stone-500">{name.warehouse(p.warehouse_id)}</div>
-                      </td>
-                      <td className="py-3 pr-3 text-right tabular-nums">{mt(p.quantity)}</td>
-                      <td className="py-3 pr-3 text-right tabular-nums">
-                        <div className="font-bold">{p.rate > 0 ? rupees(billTotals(p).total) : 'No price'}</div>
-                        {p.rate > 0 && <div className="text-xs text-stone-500">{rupees(p.rate)} / MT</div>}
-                      </td>
-                      <td className="py-3">
-                        <div className="flex justify-end gap-2 whitespace-nowrap">
-                          <button type="button" className={quietButton} onClick={() => setViewing(p)}>View</button>
-                          <button type="button" className={quietButton} onClick={() => setEditing(p)}>Edit</button>
-                          <button
-                            type="button"
-                            className={`${quietButton} ${p.can_delete ? 'text-rose-700' : 'text-stone-400'}`}
-                            onClick={() => remove(p)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
+                      <td className="py-3 pr-3 font-semibold">{name.product(p.product_id)}</td>
+                      <td className="py-3 pr-3">{name.company(p.company_id)}</td>
+                      <td className="whitespace-nowrap py-3 pr-3 text-right tabular-nums">{mt(p.quantity)}</td>
+                      <td className="whitespace-nowrap py-3 pr-2 text-right font-bold tabular-nums">{p.rate > 0 ? rupees(billTotals(p).total) : 'No price'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <Pager info={info} onPage={setPage} />
-          </>
-        )}
-      </Card>
+          </Card>
 
-      {viewing && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/50 p-4">
-          <div role="dialog" aria-modal="true" aria-label="Purchase bill" className="print-area my-auto w-full max-w-xl rounded-lg bg-white p-6 shadow-xl">
-            <BillSheet data={data} bill={viewing} />
-            <div className="no-print mt-6 flex justify-end gap-2">
-              <button type="button" className={quietButton} onClick={() => setViewing(null)}>Close</button>
-              <button type="button" className={primaryButton} onClick={() => window.print()}>Print / save PDF</button>
-            </div>
-          </div>
+          {open && (
+            <section aria-label="Purchase bill" className="print-area rounded-lg border border-stone-200 bg-white p-5 xl:sticky xl:top-20 print:static print:border-0">
+              <BillSheet data={data} bill={open} />
+              <div className="no-print mt-5 flex justify-end gap-2">
+                <button type="button" className={quietButton} onClick={() => setEditing(open)}>Edit</button>
+                <button type="button" className={quietButton} onClick={() => window.print()}>Print / PDF</button>
+                <button type="button" className={`${quietButton} ${open.can_delete ? 'text-rose-700' : 'text-stone-400'}`} onClick={() => remove(open)}>Delete</button>
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

@@ -14,7 +14,7 @@ export function StockInPage({ data, act }: PageProps) {
       title="Add purchased stock"
       submitLabel="Confirm and add stock"
       onSubmit={async (draft) => {
-        const ok = await act('purchases', draft, 'POST', `${mt(draft.quantity)} added to ${name.warehouse(draft.warehouse_id)}. The bill is in Bills.`);
+        const ok = await act('purchases', draft, 'POST', `${mt(draft.quantity)} added to ${name.warehouse(draft.warehouse_id)}.`);
         if (ok) setSaved((n) => n + 1);
       }}
     />

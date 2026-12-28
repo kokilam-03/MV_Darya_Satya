@@ -18,7 +18,7 @@ export function BillSheet({ data, bill }: { data: StockState; bill: Draft }) {
           {buyer?.gstin && <div className="text-sm text-stone-500">GSTIN: {buyer.gstin}</div>}
         </div>
         <div className="text-right">
-          <div className="text-sm font-bold uppercase tracking-wider text-emerald-700">Purchase bill</div>
+          <div className="text-sm font-bold uppercase tracking-wider text-blue-700">Purchase bill</div>
           <div className="text-sm font-semibold">{bill.invoice_no || 'Number: automatic'}</div>
           <div className="text-sm text-stone-500">{bill.purchase_date}</div>
         </div>
@@ -67,10 +67,10 @@ export function BillSheet({ data, bill }: { data: StockState; bill: Draft }) {
           <div className={line}><span className="text-stone-500">Other charges</span><span>{rupees(bill.other_charges)}</span></div>
         )}
       </div>
-      <div className="mt-3 flex items-center justify-between gap-4 rounded-md bg-emerald-50 px-4 py-3 text-emerald-950">
+      <div className="mt-3 flex items-center justify-between gap-4 rounded-md bg-blue-50 px-4 py-3 text-blue-950">
         <span className="text-sm font-semibold">
           Total
-          {taxes.length > 0 && <span className="ml-2 font-normal text-emerald-800">{bill.gst_included ? 'GST included in price' : 'GST added to price'}</span>}
+          {taxes.length > 0 && <span className="ml-2 font-normal text-blue-800">{bill.gst_included ? 'GST included in price' : 'GST added to price'}</span>}
         </span>
         <span className="text-xl font-bold tabular-nums">{rupees(total)}</span>
       </div>

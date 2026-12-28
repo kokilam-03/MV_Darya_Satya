@@ -15,7 +15,7 @@
   body {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--canvas-bg);
-    color: #0f172a;
+    color: var(--color-stone-900);
     margin: 0;
     -webkit-font-smoothing: antialiased;
   }
@@ -50,14 +50,118 @@
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--color-stone-100);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--color-stone-300);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* ---------- The owner's colour ---------- */
+:root {
+  --accent: #1d4ed8;
+  --on-accent: #ffffff;
+  --accent-text: var(--accent-on-light, #1d4ed8);
+  --color-blue-50: color-mix(in oklab, var(--accent) 7%, white);
+  --color-blue-100: color-mix(in oklab, var(--accent) 15%, white);
+  --color-blue-200: color-mix(in oklab, var(--accent) 28%, white);
+  --color-blue-300: color-mix(in oklab, var(--accent) 45%, white);
+  --color-blue-400: color-mix(in oklab, var(--accent) 65%, white);
+  --color-blue-500: color-mix(in oklab, var(--accent) 82%, white);
+  --color-blue-600: color-mix(in oklab, var(--accent) 90%, white);
+  --color-blue-700: color-mix(in oklab, var(--accent) 100%, white);
+  --color-blue-800: color-mix(in oklab, var(--accent) 85%, black);
+  --color-blue-900: color-mix(in oklab, var(--accent) 65%, black);
+}
+.bg-blue-700,
+.bg-blue-800,
+.enabled\:hover\:bg-blue-800:enabled:hover {
+  color: var(--on-accent);
+}
+.text-blue-700,
+.text-blue-800,
+.text-blue-900 {
+  color: var(--accent-text);
+}
+
+/* ---------- Dark theme (screen only, so printed bills stay light) ---------- */
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+    --accent-text: var(--accent-on-dark);
+    --canvas-bg: #12151a;
+    --color-stone-50: #12151a;
+    --color-stone-100: #252b34;
+    --color-stone-200: #2e3540;
+    --color-stone-300: #3f4753;
+    --color-stone-400: #737d8b;
+    --color-stone-500: #98a2b0;
+    --color-stone-600: #b6bec9;
+    --color-stone-700: #cdd3dc;
+    --color-stone-800: #e1e5ea;
+    --color-stone-900: #eef0f3;
+    --color-stone-950: #f8f9fa;
+    --color-emerald-50: color-mix(in oklab, #10b981 13%, #1b2027);
+    --color-emerald-100: color-mix(in oklab, #10b981 22%, #1b2027);
+    --color-emerald-200: color-mix(in oklab, #10b981 32%, #1b2027);
+    --color-emerald-300: color-mix(in oklab, #10b981 45%, #1b2027);
+    --color-emerald-700: color-mix(in oklab, #10b981 55%, white);
+    --color-emerald-800: color-mix(in oklab, #10b981 45%, white);
+    --color-emerald-900: color-mix(in oklab, #10b981 35%, white);
+    --color-emerald-950: color-mix(in oklab, #10b981 25%, white);
+    --color-rose-50: color-mix(in oklab, #f43f5e 13%, #1b2027);
+    --color-rose-100: color-mix(in oklab, #f43f5e 22%, #1b2027);
+    --color-rose-200: color-mix(in oklab, #f43f5e 32%, #1b2027);
+    --color-rose-300: color-mix(in oklab, #f43f5e 45%, #1b2027);
+    --color-rose-700: color-mix(in oklab, #f43f5e 55%, white);
+    --color-rose-800: color-mix(in oklab, #f43f5e 45%, white);
+    --color-rose-900: color-mix(in oklab, #f43f5e 35%, white);
+    --color-rose-950: color-mix(in oklab, #f43f5e 25%, white);
+    --color-amber-50: color-mix(in oklab, #f59e0b 13%, #1b2027);
+    --color-amber-100: color-mix(in oklab, #f59e0b 22%, #1b2027);
+    --color-amber-200: color-mix(in oklab, #f59e0b 32%, #1b2027);
+    --color-amber-300: color-mix(in oklab, #f59e0b 45%, #1b2027);
+    --color-amber-700: color-mix(in oklab, #f59e0b 55%, white);
+    --color-amber-800: color-mix(in oklab, #f59e0b 45%, white);
+    --color-amber-900: color-mix(in oklab, #f59e0b 35%, white);
+    --color-amber-950: color-mix(in oklab, #f59e0b 25%, white);
+    --color-sky-50: color-mix(in oklab, #0ea5e9 13%, #1b2027);
+    --color-sky-100: color-mix(in oklab, #0ea5e9 22%, #1b2027);
+    --color-sky-200: color-mix(in oklab, #0ea5e9 32%, #1b2027);
+    --color-sky-300: color-mix(in oklab, #0ea5e9 45%, #1b2027);
+    --color-sky-700: color-mix(in oklab, #0ea5e9 55%, white);
+    --color-sky-800: color-mix(in oklab, #0ea5e9 45%, white);
+    --color-sky-900: color-mix(in oklab, #0ea5e9 35%, white);
+    --color-sky-950: color-mix(in oklab, #0ea5e9 25%, white);
+    --color-violet-50: color-mix(in oklab, #8b5cf6 13%, #1b2027);
+    --color-violet-100: color-mix(in oklab, #8b5cf6 22%, #1b2027);
+    --color-violet-200: color-mix(in oklab, #8b5cf6 32%, #1b2027);
+    --color-violet-300: color-mix(in oklab, #8b5cf6 45%, #1b2027);
+    --color-violet-700: color-mix(in oklab, #8b5cf6 55%, white);
+    --color-violet-800: color-mix(in oklab, #8b5cf6 45%, white);
+    --color-violet-900: color-mix(in oklab, #8b5cf6 35%, white);
+    --color-violet-950: color-mix(in oklab, #8b5cf6 25%, white);
+    --color-blue-50: color-mix(in oklab, var(--accent) 20%, #1b2027);
+    --color-blue-100: color-mix(in oklab, var(--accent) 30%, #1b2027);
+    --color-blue-200: color-mix(in oklab, var(--accent) 42%, #1b2027);
+  }
+  .dark .bg-white {
+    background-color: #1b2027;
+  }
+  .dark .hover\:bg-white:hover {
+    background-color: #1b2027;
+  }
+  .dark .bg-stone-900\/30,
+  .dark .bg-stone-900\/50 {
+    background-color: rgb(0 0 0 / 0.6);
+  }
+  .dark .bg-stone-50\/60,
+  .dark .hover\:bg-blue-50\/50:hover {
+    background-color: var(--color-stone-100);
+  }
 }
 
 /* Printing shows only the open bill, on one page. */

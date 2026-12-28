@@ -20,7 +20,7 @@ import {
 
 type Sheet = { name: string; headers: string[]; rows: Array<Array<string | number>> };
 
-const BOUGHT = '#047857';
+const BOUGHT = '#1d4ed8';
 const DELIVERED = '#d97706';
 
 const dayOf = (time: string | null) => (time ? new Date(time).toLocaleDateString('en-CA') : '');
@@ -186,8 +186,8 @@ export function ReportsPage({ data }: PageProps) {
     },
     {
       name: 'Deliveries',
-      headers: ['Delivered on', 'Truck', 'Order', 'Company', 'Customer', 'Product', 'Warehouse', 'Quantity (MT)'],
-      rows: deliveries.map((d) => [d.date, d.truck.truck_no, `#${d.order.order_no}`, name.company(d.order.company_id), d.order.customer_name, name.product(d.order.product_id), name.warehouse(d.truck.warehouse_id), d.quantity]),
+      headers: ['Delivered on', 'Truck', 'Order', 'Company', 'Customer', 'Product', 'Warehouse', 'Quantity (MT)', 'Driver', 'Driver phone'],
+      rows: deliveries.map((d) => [d.date, d.truck.truck_no, `#${d.order.order_no}`, name.company(d.order.company_id), d.order.customer_name, name.product(d.order.product_id), name.warehouse(d.truck.warehouse_id), d.quantity, d.truck.driver_name, d.truck.driver_phone]),
     },
   ];
 
@@ -277,7 +277,7 @@ export function ReportsPage({ data }: PageProps) {
         <Card>
           <div className="no-print mb-3 flex flex-wrap gap-1 border-b border-stone-200">
             {sheets.map((s, i) => (
-              <button key={s.name} type="button" aria-pressed={view === i} onClick={() => setView(i)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${view === i ? 'border-emerald-700 text-emerald-800' : 'border-transparent text-stone-500'}`}>
+              <button key={s.name} type="button" aria-pressed={view === i} onClick={() => setView(i)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${view === i ? 'border-blue-700 text-blue-800' : 'border-transparent text-stone-500'}`}>
                 {s.name} ({s.rows.length})
               </button>
             ))}

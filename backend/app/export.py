@@ -40,7 +40,7 @@ def excel(book: Book):
                     cell.number_format = "#,##0" if value.is_integer() else "#,##0.00#"
         for cell in page[1]:
             cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="047857")
+            cell.fill = PatternFill("solid", fgColor="1D4ED8")
             cell.alignment = Alignment(vertical="center")
         for c in range(1, len(sheet.headers) + 1):
             longest = max(len(str(row[c - 1] if c <= len(row) and row[c - 1] is not None else ""))

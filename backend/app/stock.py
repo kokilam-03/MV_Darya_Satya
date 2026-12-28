@@ -81,6 +81,12 @@ CREATE TABLE IF NOT EXISTS st_truck_lines (
     company_id TEXT NOT NULL REFERENCES wm_companies(company_id),
     quantity REAL NOT NULL
 );
+-- Which lots a loaded truck took, so an accidental load can be put back exactly.
+CREATE TABLE IF NOT EXISTS st_truck_lots (
+    truck_id TEXT NOT NULL REFERENCES st_trucks(truck_id),
+    lot_id TEXT NOT NULL,
+    quantity REAL NOT NULL
+);
 """
 
 
@@ -95,6 +101,10 @@ def init_stock(conn) -> None:
         conn.execute("ALTER TABLE st_purchases ADD COLUMN gst_included INTEGER NOT NULL DEFAULT 0")
     if "invoice_no" not in columns:
         conn.execute("ALTER TABLE st_purchases ADD COLUMN invoice_no TEXT NOT NULL DEFAULT ''")
+    truck_columns = {r["name"] for r in conn.execute("PRAGMA table_info(st_trucks)")}
+    for column in ("driver_name", "driver_phone"):
+        if column not in truck_columns:
+            conn.execute(f"ALTER TABLE st_trucks ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     if "invoice_digits" not in {r["name"] for r in conn.execute("PRAGMA table_info(wm_companies)")}:
         _upgrade_invoice_format(conn)
     unnumbered = conn.execute(
@@ -242,6 +252,8 @@ class TruckIn(BaseModel):
     warehouse_id: str
     truck_no: str
     quantity: float = Field(ge=0.001)
+    driver_name: str = Field("", max_length=60)
+    driver_phone: str = Field("", max_length=20)
 
 
 class TrucksIn(BaseModel):
@@ -492,8 +504,7 @@ def add_transfer(body: TransferIn):
         return {"status": "transferred"}
 
 
-@router.post("/orders")
-def add_order(body: OrderIn):
+def _checked_order(body: OrderIn) -> tuple[str, float]:
     customer = body.customer_name.strip()
     if not customer:
         raise HTTPException(400, "Customer name is required.")
@@ -502,6 +513,23 @@ def add_order(body: OrderIn):
         raise HTTPException(400, "Each warehouse can be chosen only once.")
     if _qty(sum(x.quantity for x in body.sources)) > quantity:
         raise HTTPException(400, "Warehouse quantities are more than the order quantity.")
+    return customer, quantity
+
+
+def _save_sources(conn, order_id: str, body: OrderIn) -> None:
+    for source in body.sources:
+        _require(conn, "wm_warehouses", "warehouse_id", source.warehouse_id, "warehouse")
+        free = _available(conn, source.warehouse_id, body.product_id, order_id)
+        if _qty(source.quantity) > free:
+            raise HTTPException(400, f"We do not have that much stock: only {free:g} MT is available in this warehouse.")
+        conn.execute(
+            "INSERT INTO st_order_sources VALUES (?,?,?)", (order_id, source.warehouse_id, _qty(source.quantity))
+        )
+
+
+@router.post("/orders")
+def add_order(body: OrderIn):
+    customer, quantity = _checked_order(body)
     with _write() as conn:
         _require(conn, "wm_companies", "company_id", body.company_id, "company")
         _require(conn, "wm_products", "product_id", body.product_id, "product")
@@ -512,25 +540,64 @@ def add_order(body: OrderIn):
             (order_id, order_no, body.company_id, customer, body.product_id,
              quantity, body.order_date.isoformat(), _now()),
         )
-        for source in body.sources:
-            _require(conn, "wm_warehouses", "warehouse_id", source.warehouse_id, "warehouse")
-            free = _available(conn, source.warehouse_id, body.product_id, order_id)
-            if _qty(source.quantity) > free:
-                raise HTTPException(400, f"We do not have that much stock: only {free:g} MT is available in this warehouse.")
-            conn.execute(
-                "INSERT INTO st_order_sources VALUES (?,?,?)", (order_id, source.warehouse_id, _qty(source.quantity))
-            )
+        _save_sources(conn, order_id, body)
         return {"order_no": order_no}
+
+
+def _open_order(conn, order_id: str):
+    """An order that may still be changed or cancelled: nothing has been loaded for it."""
+    order = conn.execute("SELECT * FROM st_orders WHERE order_id=?", (order_id,)).fetchone()
+    if not order or order["cancelled"]:
+        raise HTTPException(404, "Order not found.")
+    if conn.execute("SELECT 1 FROM st_trucks WHERE order_id=? AND status!='PLANNED'", (order_id,)).fetchone():
+        raise HTTPException(400, "A truck is already loaded for this order, so it cannot be changed or cancelled.")
+    return order
+
+
+@router.put("/orders/{order_id}")
+def change_order(order_id: str, body: OrderIn):
+    """The order keeps its number and date. Trucks not yet loaded are removed if the goods change."""
+    customer, quantity = _checked_order(body)
+    with _write() as conn:
+        order = _open_order(conn, order_id)
+        _require(conn, "wm_companies", "company_id", body.company_id, "company")
+        _require(conn, "wm_products", "product_id", body.product_id, "product")
+        old = {
+            r["warehouse_id"]: r["quantity"]
+            for r in conn.execute("SELECT * FROM st_order_sources WHERE order_id=?", (order_id,))
+        }
+        new = {x.warehouse_id: _qty(x.quantity) for x in body.sources}
+        goods_changed = (body.product_id, quantity, new) != (order["product_id"], order["quantity"], old)
+        conn.execute(
+            "UPDATE st_orders SET company_id=?, customer_name=?, product_id=?, quantity=? WHERE order_id=?",
+            (body.company_id, customer, body.product_id, quantity, order_id),
+        )
+        if goods_changed:
+            conn.execute("DELETE FROM st_trucks WHERE order_id=?", (order_id,))
+            conn.execute("DELETE FROM st_order_sources WHERE order_id=?", (order_id,))
+            _save_sources(conn, order_id, body)
+        return {"status": "changed"}
 
 
 @router.post("/orders/{order_id}/cancel")
 def cancel_order(order_id: str):
     with _write() as conn:
-        _require(conn, "st_orders", "order_id", order_id, "order")
-        if conn.execute("SELECT 1 FROM st_trucks WHERE order_id=?", (order_id,)).fetchone():
-            raise HTTPException(400, "This order already has trucks. Cancel planned trucks first.")
+        _open_order(conn, order_id)
+        conn.execute("DELETE FROM st_trucks WHERE order_id=?", (order_id,))
         conn.execute("UPDATE st_orders SET cancelled=1 WHERE order_id=?", (order_id,))
         return {"status": "cancelled"}
+
+
+class DriverIn(BaseModel):
+    driver_name: str = Field("", max_length=60)
+    driver_phone: str = Field("", max_length=20)
+
+
+def _driver(name: str, phone: str) -> tuple[str, str]:
+    phone = phone.strip()
+    if phone and not re.fullmatch(r"\+?[0-9][0-9 -]{5,}", phone):
+        raise HTTPException(400, f"Phone number {phone} is not correct. Use digits only.")
+    return name.strip(), phone
 
 
 def _plan_truck(conn, order, truck: TruckIn) -> None:
@@ -561,9 +628,9 @@ def _plan_truck(conn, order, truck: TruckIn) -> None:
     if quantity > free:
         raise HTTPException(400, f"Only {free:g} MT is free in this warehouse.")
     conn.execute(
-        """INSERT INTO st_trucks (truck_id, order_id, warehouse_id, truck_no, quantity, created_at)
-           VALUES (?,?,?,?,?,?)""",
-        (_id(), order["order_id"], warehouse, truck_no, quantity, _now()),
+        """INSERT INTO st_trucks (truck_id, order_id, warehouse_id, truck_no, quantity, created_at, driver_name, driver_phone)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        (_id(), order["order_id"], warehouse, truck_no, quantity, _now(), *_driver(truck.driver_name, truck.driver_phone)),
     )
 
 
@@ -577,6 +644,19 @@ def add_trucks(order_id: str, body: TrucksIn):
         for truck in body.trucks:
             _plan_truck(conn, order, truck)
         return {"status": "planned", "trucks": len(body.trucks)}
+
+
+@router.put("/trucks/{truck_id}/driver")
+def set_driver(truck_id: str, body: DriverIn):
+    name, phone = _driver(body.driver_name, body.driver_phone)
+    with _write() as conn:
+        truck = conn.execute("SELECT * FROM st_trucks WHERE truck_id=?", (truck_id,)).fetchone()
+        if not truck:
+            raise HTTPException(404, "Truck not found.")
+        if truck["status"] == "DELIVERED":
+            _today_only(truck, "delivered_at", "delivery")
+        conn.execute("UPDATE st_trucks SET driver_name=?, driver_phone=? WHERE truck_id=?", (name, phone, truck_id))
+        return {"status": "saved"}
 
 
 def _truck(conn, truck_id: str, expected: str):
@@ -600,6 +680,7 @@ def load_trucks(body: TruckIdsIn):
             used: dict[str, float] = {}
             for lot, take in _take_lots(conn, truck["warehouse_id"], truck["product_id"], truck["quantity"]):
                 used[lot["company_id"]] = _qty(used.get(lot["company_id"], 0) + take)
+                conn.execute("INSERT INTO st_truck_lots VALUES (?,?,?)", (truck_id, lot["lot_id"], take))
             for company_id, quantity in used.items():
                 conn.execute("INSERT INTO st_truck_lines VALUES (?,?,?,?)", (_id(), truck_id, company_id, quantity))
             conn.execute("UPDATE st_trucks SET status='LOADED', loaded_at=? WHERE truck_id=?", (_now(), truck_id))
@@ -615,6 +696,68 @@ def deliver_trucks(body: TruckIdsIn):
                 "UPDATE st_trucks SET status='DELIVERED', delivered_at=? WHERE truck_id=?", (_now(), truck_id)
             )
         return {"status": "DELIVERED"}
+
+
+def _today_only(truck, column: str, word: str) -> None:
+    """A step can be undone only on the day it was done."""
+    done = dt.datetime.fromisoformat(truck[column]).astimezone().date()
+    if done != dt.date.today():
+        raise HTTPException(400, f"Only today's entries can be changed. Truck {truck['truck_no']} was {word} on {done}.")
+
+
+def _return_stock(conn, truck) -> None:
+    """Put a loaded truck's goods back into the lots they came from."""
+    taken = conn.execute("SELECT lot_id, quantity FROM st_truck_lots WHERE truck_id=?", (truck["truck_id"],)).fetchall()
+    back = [(r["lot_id"], r["quantity"]) for r in taken]
+    if not back:
+        # Loaded before lots were recorded: refill that company's used lots, newest first.
+        lines = conn.execute("SELECT company_id, quantity FROM st_truck_lines WHERE truck_id=?", (truck["truck_id"],))
+        for line in lines.fetchall():
+            lots = conn.execute(
+                """SELECT l.lot_id, p.quantity - l.qty_remaining AS used FROM st_lots l
+                   JOIN st_purchases p ON p.purchase_id=l.purchase_id
+                   WHERE l.warehouse_id=? AND l.product_id=? AND l.company_id=?
+                   ORDER BY l.purchase_date DESC, l.rowid DESC""",
+                (truck["warehouse_id"], truck["product_id"], line["company_id"]),
+            ).fetchall()
+            if not lots:
+                raise HTTPException(400, f"Truck {truck['truck_no']} cannot be undone: its purchase no longer exists.")
+            left = _qty(line["quantity"])
+            for lot in lots:
+                give = _qty(max(0, min(left, lot["used"])))
+                if give:
+                    back.append((lot["lot_id"], give))
+                    left = _qty(left - give)
+            if left > 0:
+                back.append((lots[-1]["lot_id"], left))
+    for lot_id, quantity in back:
+        conn.execute("UPDATE st_lots SET qty_remaining=ROUND(qty_remaining+?,3) WHERE lot_id=?", (quantity, lot_id))
+    conn.execute("DELETE FROM st_truck_lots WHERE truck_id=?", (truck["truck_id"],))
+    conn.execute("DELETE FROM st_truck_lines WHERE truck_id=?", (truck["truck_id"],))
+
+
+@router.post("/trucks/undo")
+def undo_trucks(body: TruckIdsIn):
+    """Move trucks back one step: delivered to on the road, or loaded to waiting."""
+    with _write() as conn:
+        for truck_id in body.truck_ids:
+            truck = conn.execute(
+                """SELECT t.*, o.product_id FROM st_trucks t
+                   JOIN st_orders o ON o.order_id=t.order_id WHERE t.truck_id=?""",
+                (truck_id,),
+            ).fetchone()
+            if not truck:
+                raise HTTPException(404, "Truck not found.")
+            if truck["status"] == "DELIVERED":
+                _today_only(truck, "delivered_at", "delivered")
+                conn.execute("UPDATE st_trucks SET status='LOADED', delivered_at=NULL WHERE truck_id=?", (truck_id,))
+            elif truck["status"] == "LOADED":
+                _today_only(truck, "loaded_at", "loaded")
+                _return_stock(conn, truck)
+                conn.execute("UPDATE st_trucks SET status='PLANNED', loaded_at=NULL WHERE truck_id=?", (truck_id,))
+            else:
+                raise HTTPException(400, f"Truck {truck['truck_no']} is not loaded yet. You can remove it instead.")
+        return {"status": "undone"}
 
 
 @router.delete("/trucks/{truck_id}")

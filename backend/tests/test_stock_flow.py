@@ -163,3 +163,93 @@ def test_chosen_warehouses_are_held_and_many_trucks_are_all_or_nothing(client):
     ids = [t["truck_id"] for t in state(client)["trucks"]]
     assert post(client, "trucks/load", truck_ids=ids).status_code == 200
     assert on_hand(client, W1) == 10
+
+
+def test_today_can_be_undone_and_stock_returns_to_the_same_lots(client):
+    buy(client, SHD, W1, 40)
+    buy(client, SRS, W1, 20)
+    oid = order(client, 50)
+    truck(client, oid, W1, 50)
+    ids = [state(client)["trucks"][0]["truck_id"]]
+    post(client, "trucks/load", truck_ids=ids)
+    post(client, "trucks/deliver", truck_ids=ids)
+    assert post(client, "trucks/undo", truck_ids=ids).status_code == 200
+    assert state(client)["trucks"][0]["status"] == "LOADED"
+    assert post(client, "trucks/undo", truck_ids=ids).status_code == 200
+    assert state(client)["trucks"][0]["status"] == "PLANNED"
+    assert on_hand(client, W1, SHD) == 40 and on_hand(client, W1, SRS) == 20
+    assert post(client, "trucks/undo", truck_ids=ids).status_code == 400
+
+
+def test_yesterdays_delivery_cannot_be_changed(client):
+    buy(client, SRS, W1, 10)
+    oid = order(client, 10)
+    truck(client, oid, W1, 10)
+    ids = [state(client)["trucks"][0]["truck_id"]]
+    post(client, "trucks/load", truck_ids=ids)
+    post(client, "trucks/deliver", truck_ids=ids)
+    with db.db_session() as conn:
+        conn.execute("UPDATE st_trucks SET delivered_at='2020-01-01T10:00:00+00:00'")
+    r = post(client, "trucks/undo", truck_ids=ids)
+    assert r.status_code == 400 and "today" in r.json()["detail"]
+    assert state(client)["trucks"][0]["status"] == "DELIVERED"
+
+
+def test_truck_loaded_before_lots_were_recorded_can_still_be_undone(client):
+    buy(client, SHD, W1, 40)
+    buy(client, SRS, W1, 20)
+    oid = order(client, 50)
+    truck(client, oid, W1, 50)
+    ids = [state(client)["trucks"][0]["truck_id"]]
+    post(client, "trucks/load", truck_ids=ids)
+    with db.db_session() as conn:
+        conn.execute("DELETE FROM st_truck_lots")
+    assert post(client, "trucks/undo", truck_ids=ids).status_code == 200
+    assert on_hand(client, W1, SHD) == 40 and on_hand(client, W1, SRS) == 20
+
+
+def test_order_can_be_changed_or_cancelled_until_a_truck_is_loaded(client):
+    buy(client, SRS, W1, 100)
+    oid = order(client, 50)
+    body = dict(company_id=SRS, customer_name="Kokila", product_id=P, order_date="2026-12-24",
+                sources=[{"warehouse_id": W1, "quantity": 60}])
+    change = lambda **extra: client.put(f"/api/stock-flow/orders/{oid}", json={**body, **extra})
+    assert truck(client, oid, W1, 50).status_code == 200
+
+    assert change(quantity=60).status_code == 200  # planned truck is removed
+    result = state(client)["orders"][0]
+    assert (result["quantity"], result["unassigned"], state(client)["trucks"]) == (60, 60, [])
+
+    assert truck(client, oid, W1, 60).status_code == 200
+    assert change(quantity=60, customer_name="Ravi").status_code == 200  # only the name: truck stays
+    assert len(state(client)["trucks"]) == 1
+    too_much = [{"warehouse_id": W1, "quantity": 101}]
+    assert change(quantity=101, sources=too_much).status_code == 400
+    assert len(state(client)["trucks"]) == 1  # nothing was lost by the refused change
+
+    ids = [state(client)["trucks"][0]["truck_id"]]
+    assert post(client, "trucks/load", truck_ids=ids).status_code == 200
+    assert change(quantity=40).status_code == 400
+    assert post(client, f"orders/{oid}/cancel").status_code == 400
+
+    second = order(client, 10)
+    assert truck(client, second, W1, 10).status_code == 200
+    assert post(client, f"orders/{second}/cancel").status_code == 200
+    assert [t["order_id"] for t in state(client)["trucks"]] == [oid]
+
+
+def test_driver_name_and_phone_are_kept_on_each_truck(client):
+    buy(client, SRS, W1, 100)
+    oid = order(client, 50)
+    add = lambda phone: post(client, f"orders/{oid}/trucks", trucks=[
+        {"warehouse_id": W1, "truck_no": "tn01", "quantity": 25, "driver_name": " Kumar ", "driver_phone": phone}])
+    assert add("abc").status_code == 400 and state(client)["trucks"] == []
+    assert add("98765 43210").status_code == 200
+    truck_row = lambda: state(client)["trucks"][0]
+    assert (truck_row()["driver_name"], truck_row()["driver_phone"]) == ("Kumar", "98765 43210")
+
+    url = f"/api/stock-flow/trucks/{truck_row()['truck_id']}/driver"
+    assert client.put(url, json={"driver_name": "Ravi", "driver_phone": "+91 90000 11111"}).status_code == 200
+    assert truck_row()["driver_name"] == "Ravi"
+    assert client.put(url, json={"driver_phone": "12"}).status_code == 400
+    assert truck(client, oid, W1, 10).status_code == 200  # a driver is optional

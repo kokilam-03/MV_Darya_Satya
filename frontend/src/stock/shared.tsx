@@ -17,6 +17,8 @@ export type TruckRow = {
   order_id: string;
   warehouse_id: string;
   truck_no: string;
+  driver_name: string;
+  driver_phone: string;
   quantity: number;
   status: 'PLANNED' | 'LOADED' | 'DELIVERED';
   loaded_at: string | null;
@@ -134,9 +136,9 @@ export const companyColor = (data: StockState, id: string) =>
   COMPANY_COLORS[Math.max(0, data.companies.findIndex((c) => c.company_id === id)) % COMPANY_COLORS.length];
 
 export const inputClass =
-  'mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100';
+  'mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100';
 export const primaryButton =
-  'rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300';
+  'rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-stone-300';
 export const quietButton =
   'rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 hover:bg-stone-100';
 
@@ -234,7 +236,7 @@ export function Segmented<T extends string>({
             aria-pressed={value === o.id}
             onClick={() => onChange(o.id)}
             className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold ${
-              value === o.id ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-emerald-700' : 'text-stone-500 hover:text-stone-800'
+              value === o.id ? 'bg-white text-blue-800 shadow-sm ring-1 ring-blue-700' : 'text-stone-500 hover:text-stone-800'
             }`}
           >
             {o.label}

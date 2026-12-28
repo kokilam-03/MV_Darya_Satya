@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowDownToLine, ClipboardPlus } from 'lucide-react';
+import { ArrowDownToLine } from 'lucide-react';
 import type { Step } from './DispatchPage';
-import { Empty, Pager, lookup, mt, paginate, primaryButton, quietButton, round, type PageProps, type TruckRow } from './shared';
+import { Empty, Pager, lookup, mt, paginate, quietButton, round, type PageProps, type TruckRow } from './shared';
 
 type Go = (page: 'in' | 'orders' | 'dispatch', step?: Step) => void;
 const panel = 'overflow-hidden rounded-lg border border-stone-200 bg-white';
@@ -19,6 +19,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
 
   const waiting = data.orders.filter((o) => o.unassigned > 0);
   const inStatus = (status: TruckRow['status']) => data.trucks.filter((t) => t.status === status);
+  const deliveredToday = inStatus('DELIVERED').filter((t) => t.delivered_at && new Date(t.delivered_at).toDateString() === new Date().toDateString());
   const tiles: Array<{ label: string; value: number; hint: string; step?: Step }> = [
     {
       label: 'Stock in hand',
@@ -28,6 +29,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
     { label: 'Needs a truck', value: round(waiting.reduce((t, o) => t + o.unassigned, 0)), hint: count(waiting.length, 'order'), step: 'add' },
     { label: 'Waiting to load', value: sum(inStatus('PLANNED')), hint: count(inStatus('PLANNED').length, 'truck'), step: 'load' },
     { label: 'On the road', value: sum(inStatus('LOADED')), hint: count(inStatus('LOADED').length, 'truck'), step: 'road' },
+    { label: 'Delivered today', value: sum(deliveredToday), hint: count(deliveredToday.length, 'truck'), step: 'done' },
   ];
 
   const stock = data.stock.filter((s) => !company || s.company_id === company);
@@ -35,7 +37,9 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
     sum(stock.filter((s) => s.product_id === product && (!warehouse || s.warehouse_id === warehouse)));
   const products = [...new Set(stock.map((s) => s.product_id))].sort((a, b) => at(b) - at(a));
   const total = sum(stock);
-  const largest = Math.max(1, ...products.map((p) => at(p)));
+  const largest = Math.max(1, ...products.flatMap((p) => data.warehouses.map((w) => at(p, w.warehouse_id))));
+  /** Darker where a warehouse holds more. */
+  const shade = (quantity: number) => (quantity ? { background: `color-mix(in srgb, var(--accent) ${(quantity / largest) * 18}%, transparent)` } : undefined);
 
   /** The next step for each order with unfinished work; the first order comes first. */
   const orders = [...data.orders].sort((a, b) => a.order_no - b.order_no);
@@ -64,7 +68,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
     ...trucksFor('LOADED', 'road', 'Deliver', 'bg-violet-700'),
   ].filter((t) => `${t.order.customer_name} #${t.order.order_no} ${name.product(t.order.product_id)} ${t.note}`.toLowerCase().includes(query));
   const todo = found.filter((t) => !tab || t.step === tab);
-  const info = paginate(todo, page);
+  const info = paginate(todo, page, 6);
   const tabs: Array<{ id: Step | ''; label: string }> = [
     { id: '', label: 'All' },
     { id: 'add', label: 'Add trucks' },
@@ -81,13 +85,10 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
           <button type="button" className={`${quietButton} inline-flex items-center gap-2`} onClick={() => go('in')}>
             <ArrowDownToLine className="h-4 w-4" /> Add stock
           </button>
-          <button type="button" className={`${primaryButton} inline-flex items-center gap-2`} onClick={() => go('orders')}>
-            <ClipboardPlus className="h-4 w-4" /> New order
-          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 lg:grid-cols-5">
         {tiles.map((t) => (
           <button key={t.label} type="button" disabled={!t.step} onClick={() => go('dispatch', t.step)} className="bg-white px-5 py-4 text-left enabled:hover:bg-stone-50">
             <div className="text-[13px] text-stone-500">{t.label}</div>
@@ -99,9 +100,10 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
         ))}
       </div>
 
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(380px,1fr)]">
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-5 py-3">
-          <h2 className="text-[15px] font-semibold">Stock by product (MT)</h2>
+          <h2 className="text-[15px] font-semibold">Stock by warehouse (MT)</h2>
           <select className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm" aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)}>
             <option value="">All companies</option>
             {data.companies.map((c) => (
@@ -113,7 +115,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
           <div className="p-5"><Empty>No stock.</Empty></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm tabular-nums">
+            <table className="w-full min-w-[520px] text-sm tabular-nums">
               <thead className="bg-stone-50 text-xs text-stone-500">
                 <tr>
                   <th className="px-5 py-2.5 text-left font-semibold">Product</th>
@@ -121,7 +123,6 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
                     <th key={w.warehouse_id} className="px-3 py-2.5 text-right font-semibold">{w.name}</th>
                   ))}
                   <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                  <th className="w-48 px-5 py-2.5 text-right font-semibold">Share</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -129,17 +130,9 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
                   <tr key={p} className="hover:bg-stone-50">
                     <th className="px-5 py-3 text-left font-semibold">{name.product(p)}</th>
                     {data.warehouses.map((w) => (
-                      <td key={w.warehouse_id} className="px-3 py-3 text-right">{cell(at(p, w.warehouse_id))}</td>
+                      <td key={w.warehouse_id} className="px-3 py-3 text-right" style={shade(at(p, w.warehouse_id))}>{cell(at(p, w.warehouse_id))}</td>
                     ))}
                     <td className="bg-stone-50 px-3 py-3 text-right font-bold">{cell(at(p))}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-3">
-                        <div className="h-1.5 w-28 rounded-full bg-stone-100">
-                          <div className="h-full rounded-full bg-emerald-700" style={{ width: `${(at(p) / largest) * 100}%` }} />
-                        </div>
-                        <span className="w-9 text-right text-xs text-stone-500">{Math.round((at(p) / total) * 100)}%</span>
-                      </div>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -150,7 +143,6 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
                     <td key={w.warehouse_id} className="px-3 py-3 text-right">{cell(sum(stock.filter((s) => s.warehouse_id === w.warehouse_id)))}</td>
                   ))}
                   <td className="bg-stone-50 px-3 py-3 text-right">{mt(total)}</td>
-                  <td />
                 </tr>
               </tfoot>
             </table>
@@ -160,9 +152,9 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
 
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-5 py-3">
-          <h2 className="text-[15px] font-semibold">To do</h2>
+          <h2 className="text-[15px] font-semibold">Needs your action</h2>
           <div className="flex flex-wrap gap-2">
-            <input className={`${control} w-64`} type="search" aria-label="Search to do" placeholder="Search customer, truck, order…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+            <input className={`${control} w-full`} type="search" aria-label="Search to do" placeholder="Search customer, truck, order…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
             <select className={control} aria-label="Warehouse" value={warehouse} onChange={(e) => { setWarehouse(e.target.value); setPage(1); }}>
               <option value="">All warehouses</option>
               {data.warehouses.map((w) => (
@@ -172,17 +164,17 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
             <button type="button" className={quietButton} onClick={() => go('dispatch')}>Open dispatch</button>
           </div>
         </div>
-        <div className="flex gap-1 overflow-x-auto border-b border-stone-200 px-3">
+        <div className="flex border-b border-stone-200 px-2">
           {tabs.map((t) => (
             <button
               key={t.label}
               type="button"
               aria-pressed={tab === t.id}
               onClick={() => { setTab(t.id); setPage(1); }}
-              className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold ${tab === t.id ? 'border-emerald-700 text-emerald-800' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
+              className={`whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-semibold ${tab === t.id ? 'border-blue-700 text-blue-800' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
             >
               {t.label}
-              <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs tabular-nums text-stone-600">
+              <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-xs tabular-nums text-stone-600">
                 {found.filter((f) => !t.id || f.step === t.id).length}
               </span>
             </button>
@@ -194,7 +186,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
           <>
             <ul className="divide-y divide-stone-100">
               {info.shown.map((t) => (
-                <li key={t.key} className="flex items-center gap-4 px-5 py-3">
+                <li key={t.key} className="flex items-center gap-3 px-4 py-3">
                   <span className={`h-2 w-2 shrink-0 rounded-full ${t.dot}`} />
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{t.order.customer_name}</div>
@@ -203,7 +195,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
                     </div>
                   </div>
                   <span className="whitespace-nowrap text-sm font-bold tabular-nums">{mt(t.quantity)}</span>
-                  <button type="button" className={`${quietButton} w-28`} onClick={() => go('dispatch', t.step)}>{t.action}</button>
+                  <button type="button" className={`${quietButton} w-24 shrink-0 !px-1`} onClick={() => go('dispatch', t.step)}>{t.action}</button>
                 </li>
               ))}
             </ul>
@@ -213,6 +205,7 @@ export function HomePage({ data, go }: PageProps & { go: Go }) {
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }
