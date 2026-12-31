@@ -119,7 +119,32 @@ export default function StockApp() {
   const current = MENU.find((m) => m.pages.includes(page))!;
   const label = (id: PageName) => PAGES.find((p) => p.id === id)!.label;
 
-  const nav =
+  const navTop =
+    MENU.map(({ title, pages }) => {
+      const active = current.title === title;
+      return (
+        <button
+          key={title}
+          type="button"
+          aria-current={active ? 'page' : undefined}
+          onClick={() => go(pages[0])}
+          className={`relative flex items-center gap-2 border-b-2 px-3 py-4 text-sm font-medium whitespace-nowrap transition-colors ${
+            active
+              ? 'border-amber-700 font-semibold text-stone-900'
+              : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-900'
+          }`}
+        >
+          <span>{title}</span>
+          {title === 'Dispatch' && waiting > 0 && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono-num text-[11px] font-semibold text-amber-900 ring-1 ring-amber-300/70">
+              {waiting}
+            </span>
+          )}
+        </button>
+      );
+    });
+
+  const navMobile =
     MENU.map(({ title, icon: Icon, pages }) => {
       const active = current.title === title;
       return (
@@ -128,15 +153,14 @@ export default function StockApp() {
           type="button"
           aria-current={active ? 'page' : undefined}
           onClick={() => go(pages[0])}
-          className={`relative flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-semibold lg:flex-none lg:flex-row lg:gap-3 lg:px-3 lg:py-2.5 lg:text-sm ${
-            // Settings sits at the bottom of the side menu.
-            title === 'Settings' ? 'lg:mt-auto' : ''
-          } ${active ? 'bg-blue-50 text-blue-700' : 'text-stone-600 hover:bg-stone-100'}`}
+          className={`relative flex flex-1 flex-col items-center gap-1 rounded px-1 py-2 text-[11px] font-semibold ${
+            active ? 'bg-stone-100 text-stone-900' : 'text-stone-500 hover:bg-stone-50'
+          }`}
         >
           <Icon className="h-[18px] w-[18px]" />
           {title}
           {title === 'Dispatch' && waiting > 0 && (
-            <span className="absolute right-1 top-0 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-stone-900 lg:static lg:ml-auto lg:px-2">
+            <span className="absolute right-1 top-0 rounded-full bg-amber-200 px-1.5 text-[11px] font-bold text-amber-950">
               {waiting}
             </span>
           )}
@@ -145,41 +169,67 @@ export default function StockApp() {
     });
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 lg:flex">
-      <aside className="hidden h-screen w-56 shrink-0 flex-col gap-0.5 border-r border-stone-200 bg-white p-3 lg:sticky lg:top-0 lg:flex">
-        <div className="flex items-center gap-2.5 px-2 py-3">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-700 font-bold text-white">D</div>
-          <div>
-            <div className="font-bold leading-tight">Darya Stock</div>
-            <div className="text-xs text-stone-500">Warehouse control</div>
+    <div className="min-h-screen bg-[var(--canvas-bg)] text-stone-900">
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 lg:px-8">
+          <div className="flex items-center gap-3 py-3 lg:py-0">
+            <button
+              type="button"
+              onClick={() => go('home')}
+              className="flex items-baseline gap-2 text-left"
+            >
+              <span className="text-[15px] font-bold tracking-tight text-stone-900">Darya Stock</span>
+              <span className="hidden text-xs font-medium text-stone-400 sm:inline">· MV Darya Satya</span>
+            </button>
+          </div>
+
+          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+            {navTop}
+          </nav>
+
+          <div className="flex items-center gap-2.5 text-xs text-stone-500">
+            <span className="hidden items-center gap-1.5 rounded border border-stone-200 bg-stone-50 px-2 py-1 font-medium sm:inline-flex">
+              <span className={`h-1.5 w-1.5 rounded-full ${offline ? 'bg-rose-600' : 'bg-emerald-500'}`} />
+              {offline ? 'Offline' : 'Live'}
+            </span>
+            <span className="hidden font-medium text-stone-600 md:inline">
+              {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+            </span>
+            <button
+              type="button"
+              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={dark ? 'Light theme' : 'Dark theme'}
+              className="rounded border border-stone-200 bg-white p-1.5 text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900"
+              onClick={() => setTheme({ mode: dark ? 'light' : 'dark' })}
+            >
+              {dark ? <Sun className="h-4 w-4 text-amber-600" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
         </div>
-        {nav}
-        <button type="button" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-stone-600 hover:bg-stone-100" onClick={() => setTheme({ mode: dark ? 'light' : 'dark' })}>
-          {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-          {dark ? 'Light theme' : 'Dark theme'}
-        </button>
-      </aside>
-
-      <div className="min-w-0 flex-1">
-      <main className="w-full p-4 pb-28 lg:px-8 lg:py-6">
-        <h1 className="mb-4 text-xl font-semibold tracking-tight">{page === 'home' ? 'Overview' : current.title}</h1>
 
         {current.pages.length > 1 && (
-          <div className="mb-4 flex gap-1 overflow-x-auto border-b border-stone-200">
-            {current.pages.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={page === id ? 'page' : undefined}
-                onClick={() => go(id)}
-                className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold ${page === id ? 'border-blue-700 text-blue-800' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
-              >
-                {label(id)}
-              </button>
-            ))}
+          <div className="border-t border-stone-200/80 bg-stone-50/70">
+            <div className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 lg:px-8">
+              {current.pages.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={page === id ? 'page' : undefined}
+                  onClick={() => go(id)}
+                  className={`whitespace-nowrap border-b-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                    page === id ? 'border-stone-900 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  {label(id)}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+      </header>
+
+      <div className="mx-auto min-w-0 max-w-[1440px]">
+        <main className="w-full px-4 py-5 pb-28 lg:px-8 lg:py-6">
 
         {offline && (
           <div className="mb-4 rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -222,7 +272,7 @@ export default function StockApp() {
       </div>
 
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-stone-200 bg-white p-2 lg:hidden">
-        {nav}
+        {navMobile}
       </nav>
     </div>
   );

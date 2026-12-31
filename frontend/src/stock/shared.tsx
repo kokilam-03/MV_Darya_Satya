@@ -136,11 +136,11 @@ export const companyColor = (data: StockState, id: string) =>
   COMPANY_COLORS[Math.max(0, data.companies.findIndex((c) => c.company_id === id)) % COMPANY_COLORS.length];
 
 export const inputClass =
-  'mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100';
+  'mt-1.5 w-full rounded border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-700 focus:ring-2 focus:ring-stone-200';
 export const primaryButton =
-  'rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-stone-300';
+  'rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-stone-300';
 export const quietButton =
-  'rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 hover:bg-stone-100';
+  'rounded border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-400 hover:bg-stone-50 hover:text-stone-900';
 
 export const rupees = (n: number) =>
   n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -169,8 +169,8 @@ export function billTotals(bill: Priced) {
 
 export function Card({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-stone-200 bg-white p-5 ${className}`}>
-      {title && <h2 className="mb-4 text-base font-bold text-stone-900">{title}</h2>}
+    <section className={`rounded border border-stone-200 bg-white p-5 ${className}`}>
+      {title && <h2 className="mb-4 border-b border-stone-200/80 pb-3 text-[15px] font-semibold tracking-tight text-stone-900">{title}</h2>}
       {children}
     </section>
   );
@@ -235,8 +235,8 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={value === o.id}
             onClick={() => onChange(o.id)}
-            className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold ${
-              value === o.id ? 'bg-white text-blue-800 shadow-sm ring-1 ring-blue-700' : 'text-stone-500 hover:text-stone-800'
+            className={`flex-1 rounded px-2 py-1.5 text-sm font-medium transition-colors ${
+              value === o.id ? 'bg-white text-stone-900 ring-1 ring-stone-300' : 'text-stone-500 hover:text-stone-800'
             }`}
           >
             {o.label}
